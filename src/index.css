@@ -1,0 +1,104 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #141414;
+  --color-ink-muted: #5c5c5c;
+  --color-ink-faint: #949494;
+  --color-surface: #ffffff;
+  --color-canvas: #f4f2ed;
+  --color-canvas-warm: #edeae3;
+  --color-accent: #ff5c35;
+  --color-accent-hover: #e84e2a;
+  --color-accent-soft: #fff0ec;
+  --color-lime: #c8f542;
+  --color-success: #1a9e55;
+  --color-danger: #e03e2f;
+  --color-marked: #7c5cbf;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+/* Question palette — NTA-style shapes, updated palette */
+.palette-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform 0.12s, filter 0.12s;
+  user-select: none;
+}
+
+.palette-btn:hover {
+  transform: scale(1.06);
+}
+
+.status-NOT_VISITED {
+  background-color: #fff;
+  border-color: #d4d0c8;
+  color: #333;
+  border-radius: 4px;
+}
+
+.status-NOT_ANSWERED {
+  background-color: var(--color-danger);
+  color: white;
+  border-radius: 4px 4px 14px 14px;
+}
+
+.status-ANSWERED {
+  background-color: var(--color-success);
+  color: white;
+  border-radius: 14px 14px 4px 4px;
+}
+
+.status-MARKED {
+  background-color: var(--color-marked);
+  color: white;
+  border-radius: 50%;
+}
+
+.status-ANSWERED_AND_MARKED {
+  background-color: var(--color-marked);
+  color: white;
+  border-radius: 50%;
+  position: relative;
+}
+
+.status-ANSWERED_AND_MARKED::after {
+  content: "✔";
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  background-color: var(--color-success);
+  color: white;
+  font-size: 9px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid white;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.4s ease-out both;
+}

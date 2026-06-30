@@ -1,0 +1,8 @@
+{
+  "name": "AI Mock Test Platform",
+  "description": "An AI-driven formative assessment platform providing real-time hints and post-test analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

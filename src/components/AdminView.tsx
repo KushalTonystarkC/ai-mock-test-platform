@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
 import { Question, ExamType } from '../types';
-import { Topbar } from './Layout';
 import { Sparkles, Database, Plus, Loader2 } from 'lucide-react';
 import { mockQuestions } from '../data';
+import { mockGenerateQuestion } from '../lib/mockAi';
 import { PREDEFINED_EXAMS, EXAM_SECTIONS, PREDEFINED_TOPICS } from '../constants';
 
-interface AdminViewProps {
-  onLogout: () => void;
-}
-
-export default function AdminView({ onLogout }: AdminViewProps) {
+export default function AdminView() {
   const [exam, setExam] = useState<ExamType>('NEET');
   const [section, setSection] = useState(EXAM_SECTIONS['NEET'][0]);
   const [topic, setTopic] = useState(PREDEFINED_TOPICS[EXAM_SECTIONS['NEET'][0]][0]);
   const [loading, setLoading] = useState(false);
-  const [generatedQuestion, setGeneratedQuestion] = useState<Record<string, unknown> | null>(null);
+  const [generatedQuestion, setGeneratedQuestion] = useState<{
+    exam?: ExamType;
+    section: string;
+    topic: string;
+    text: string;
+    options: string[];
+    correctOptionIndex: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [questionsBank, setQuestionsBank] = useState<Question[]>(mockQuestions);
 
@@ -26,14 +29,8 @@ export default function AdminView({ onLogout }: AdminViewProps) {
     setError(null);
     setGeneratedQuestion(null);
     try {
-      const response = await fetch('/api/generate-question', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ exam, topic, section }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Failed to generate question.');
-      setGeneratedQuestion(data.question);
+      const question = await mockGenerateQuestion({ exam, topic, section });
+      setGeneratedQuestion({ ...question, exam: question.exam as ExamType });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
@@ -43,14 +40,7 @@ export default function AdminView({ onLogout }: AdminViewProps) {
 
   const addGeneratedQuestion = () => {
     if (!generatedQuestion) return;
-    const gq = generatedQuestion as {
-      exam?: ExamType;
-      section: string;
-      topic: string;
-      text: string;
-      options: string[];
-      correctOptionIndex: number;
-    };
+    const gq = generatedQuestion;
     const newQuestion: Question = {
       id: `q${Date.now()}`,
       number: questionsBank.length + 1,
@@ -69,10 +59,7 @@ export default function AdminView({ onLogout }: AdminViewProps) {
     'w-full border border-[#e8e4dc] rounded-xl p-2.5 focus:outline-none focus:border-ink text-sm bg-surface transition-colors';
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col">
-      <Topbar variant="admin" onLogout={onLogout} />
-
-      <div className="flex-1 max-w-6xl mx-auto w-full p-5 md:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="max-w-6xl mx-auto w-full p-5 md:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Generator */}
         <div className="lg:col-span-1">
           <div className="bg-surface border border-[#e8e4dc] rounded-2xl p-6 sticky top-6">
@@ -142,9 +129,9 @@ export default function AdminView({ onLogout }: AdminViewProps) {
             {generatedQuestion && (
               <div className="mt-6 p-4 bg-canvas rounded-xl border border-[#e8e4dc]">
                 <h3 className="font-bold text-ink text-sm mb-2">Preview</h3>
-                <p className="text-sm text-ink-muted mb-3">{String(generatedQuestion.text)}</p>
+                <p className="text-sm text-ink-muted mb-3">{generatedQuestion.text}</p>
                 <div className="space-y-1.5 mb-4">
-                  {(generatedQuestion.options as string[]).map((opt, i) => (
+                  {generatedQuestion.options.map((opt, i) => (
                     <div
                       key={i}
                       className={`p-2 rounded-lg text-xs ${
@@ -212,6 +199,5 @@ export default function AdminView({ onLogout }: AdminViewProps) {
           </div>
         </div>
       </div>
-    </div>
   );
 }

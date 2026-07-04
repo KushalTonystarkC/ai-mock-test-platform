@@ -4,6 +4,8 @@ import { Topbar, StepIndicator } from './Layout';
 import { Trophy, Target, Clock, Sparkles, Loader2, AlertCircle, BookOpen } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import Markdown from 'react-markdown';
+import { mockAnalyzeResults, mockStudyPlan } from '../lib/mockAi';
+import { buildTopicAccuracyChart, buildWeakTopics } from '../lib/mockReviewStats';
 
 interface ReviewViewProps {
   questions: Question[];
@@ -66,24 +68,34 @@ export default function ReviewView({ questions, submission, examName, onGoHome }
     };
   });
 
+  const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
+  const maxScore = questions.length * 4;
+
+  const topicAccuracyData = buildTopicAccuracyChart(questions, topicStats);
+  const weakTopics = buildWeakTopics(topicAccuracyData);
+
   useEffect(() => {
     const fetchAnalysis = async () => {
       try {
-        const response = await fetch('/api/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ results: resultsSummary }),
+        const analysis = await mockAnalyzeResults({
+          score,
+          maxScore,
+          accuracy,
+          attempted,
+          total: questions.length,
+          weakTopics,
+          incorrectCount: resultsSummary.filter((r) => r.status === 'incorrect').length,
+          examName,
         });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Failed to analyze results.');
-        setAiAnalysis(data.analysis);
-      } catch (err: unknown) {
-        setAiError(err instanceof Error ? err.message : 'Something went wrong');
+        setAiAnalysis(analysis);
+      } catch {
+        setAiError('Could not load analysis.');
       } finally {
         setLoadingAi(false);
       }
     };
     fetchAnalysis();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const generateStudyPlan = async () => {
@@ -91,46 +103,20 @@ export default function ReviewView({ questions, submission, examName, onGoHome }
     setLoadingStudyPlan(true);
     setStudyPlanError(null);
     try {
-      const incorrectAnswers = resultsSummary.filter((r) => r.status === 'incorrect');
-      const response = await fetch('/api/study-plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incorrectAnswers }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Failed to generate study plan.');
-      setStudyPlan(data.studyPlan);
-    } catch (err: unknown) {
-      setStudyPlanError(err instanceof Error ? err.message : 'Something went wrong');
+      const plan = await mockStudyPlan({ weakTopics, examName });
+      setStudyPlan(plan);
+    } catch {
+      setStudyPlanError('Could not generate study plan.');
     } finally {
       setLoadingStudyPlan(false);
     }
   };
 
-  const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
-  const maxScore = questions.length * 4;
   const timeStr = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     return `${m}m ${s}s`;
   };
-
-  const topicAccuracyData = Object.entries(topicStats)
-    .map(([topic, stats]) => ({
-      name: topic.length > 14 ? topic.slice(0, 14) + '…' : topic,
-      Accuracy: stats.attempted > 0 ? Math.round((stats.correct / stats.attempted) * 100) : 0,
-    }))
-    .sort((a, b) => a.Accuracy - b.Accuracy)
-    .slice(0, 8);
-
-  const weakTopics = Object.entries(topicStats)
-    .filter(([, s]) => s.attempted > 0 && s.correct / s.attempted < 0.5)
-    .map(([topic, s]) => ({
-      topic,
-      accuracy: Math.round((s.correct / s.attempted) * 100),
-    }))
-    .sort((a, b) => a.accuracy - b.accuracy)
-    .slice(0, 5);
 
   return (
     <div className="flex flex-col min-h-screen bg-canvas">
@@ -189,45 +175,78 @@ export default function ReviewView({ questions, submission, examName, onGoHome }
         </div>
 
         {/* Topic chart */}
-        {topicAccuracyData.length > 0 && (
-          <div className="bg-surface border border-[#e8e4dc] rounded-2xl p-5 mb-6 animate-fade-up" style={{ animationDelay: '0.1s' }}>
-            <h2 className="font-bold text-ink text-sm mb-4">Topic accuracy</h2>
-            <div className="h-[220px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={topicAccuracyData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0ece4" />
-                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#949494' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10, fill: '#949494' }} axisLine={false} tickLine={false} domain={[0, 100]} />
-                  <Tooltip formatter={(v) => [`${v}%`, 'Accuracy']} />
-                  <Bar dataKey="Accuracy" fill="#141414" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+        <div className="bg-surface border border-[#e8e4dc] rounded-2xl p-5 mb-6 animate-fade-up" style={{ animationDelay: '0.1s' }}>
+          <h2 className="font-bold text-ink text-sm mb-4">Topic accuracy</h2>
+          <div className="h-[240px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={topicAccuracyData} margin={{ top: 4, right: 8, left: -12, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0ece4" />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 10, fill: '#949494' }}
+                  axisLine={false}
+                  tickLine={false}
+                  interval={0}
+                  angle={-20}
+                  textAnchor="end"
+                  height={52}
+                />
+                <YAxis
+                  tick={{ fontSize: 10, fill: '#949494' }}
+                  axisLine={false}
+                  tickLine={false}
+                  domain={[0, 100]}
+                  ticks={[0, 25, 50, 75, 100]}
+                />
+                <Tooltip
+                  formatter={(v) => [`${v}%`, 'Accuracy']}
+                  labelFormatter={(_, payload) =>
+                    payload?.[0]?.payload?.fullName ?? ''
+                  }
+                  contentStyle={{
+                    borderRadius: '12px',
+                    border: '1px solid #e8e4dc',
+                    fontSize: '12px',
+                  }}
+                />
+                <Bar
+                  dataKey="Accuracy"
+                  fill="#141414"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={48}
+                />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-        )}
+        </div>
 
         {/* Weak topics */}
-        {weakTopics.length > 0 && (
-          <div className="bg-surface border border-[#e8e4dc] rounded-2xl p-5 mb-6 animate-fade-up" style={{ animationDelay: '0.15s' }}>
-            <div className="flex items-center gap-2 mb-4">
-              <Trophy size={16} className="text-accent" />
-              <h2 className="font-bold text-ink text-sm">Needs work</h2>
-            </div>
-            <div className="space-y-3">
-              {weakTopics.map(({ topic, accuracy: acc }) => (
-                <div key={topic}>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="font-medium text-ink">{topic}</span>
-                    <span className="text-ink-faint">{acc}%</span>
-                  </div>
-                  <div className="h-1.5 bg-canvas rounded-full overflow-hidden">
-                    <div className="h-full bg-accent rounded-full" style={{ width: `${acc}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
+        <div className="bg-surface border border-[#e8e4dc] rounded-2xl p-5 mb-6 animate-fade-up" style={{ animationDelay: '0.15s' }}>
+          <div className="flex items-center gap-2 mb-4">
+            <Trophy size={16} className="text-accent" />
+            <h2 className="font-bold text-ink text-sm">Needs work</h2>
           </div>
-        )}
+          <div className="space-y-4">
+            {weakTopics.map(({ topic, accuracy: acc }) => (
+              <div key={topic}>
+                <div className="flex justify-between text-xs mb-1.5">
+                  <span className="font-medium text-ink">{topic}</span>
+                  <span className={`font-semibold ${acc < 40 ? 'text-accent' : 'text-ink-muted'}`}>
+                    {acc}%
+                  </span>
+                </div>
+                <div className="h-2 bg-canvas rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      acc < 40 ? 'bg-accent' : acc < 55 ? 'bg-ink/70' : 'bg-success'
+                    }`}
+                    style={{ width: `${Math.max(acc, 4)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
 
         {/* AI Analysis */}
         <div className="bg-surface border border-[#e8e4dc] rounded-2xl p-6 mb-6 animate-fade-up" style={{ animationDelay: '0.2s' }}>
@@ -288,7 +307,7 @@ export default function ReviewView({ questions, submission, examName, onGoHome }
           onClick={onGoHome}
           className="w-full bg-ink text-lime py-3 rounded-xl text-sm font-bold hover:bg-ink/90 transition-colors mb-8"
         >
-          Back to dashboard
+          Back to test series
         </button>
       </div>
     </div>
